@@ -15,6 +15,7 @@ target/
 dist/
 node_modules/
 backend/crewsync-api/src/main/resources/static/
+*.tsbuildinfo
 *.log
 
 # IDE & OS
