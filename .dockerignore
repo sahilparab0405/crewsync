@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+docs/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+backend/target/
+backend/crewsync-engine/target/
+backend/crewsync-api/target/
+backend/crewsync-api/src/main/resources/static/
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

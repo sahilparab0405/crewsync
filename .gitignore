@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+docs/DB PASSWORD.txt
+docs/DB_URL.txt
+docs/FLWAY_DB_URL.txt
+
+# Build outputs
+target/
+dist/
+node_modules/
+backend/crewsync-api/src/main/resources/static/
+*.log
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

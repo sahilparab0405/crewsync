@@ -1,0 +1,15 @@
+package com.crewsync.engine.constraint;
+
+public enum ViolationCode {
+    EMPLOYEE_INACTIVE,
+    EMPLOYEE_ABSENT,
+    EMPLOYEE_UNAVAILABLE,
+    TIME_OVERLAP,
+    SKILL_MISSING,
+    PROFICIENCY_LOW,
+    CERT_MISSING,
+    CERT_EXPIRED,
+    INSUFFICIENT_REST,
+    MAX_DAILY_EXCEEDED,
+    MAX_WEEKLY_EXCEEDED
+}
