@@ -26,8 +26,10 @@ import com.crewsync.settings.RestaurantSettings;
 import com.crewsync.settings.RestaurantSettingsRepository;
 import com.crewsync.shared.ApiException;
 import com.crewsync.shared.AuditService;
+import com.crewsync.auth.DemoProperties;
 import com.crewsync.workforce.Employee;
 import com.crewsync.workforce.EmployeeRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,6 +77,7 @@ public class RecoveryService {
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final boolean demoReadOnly;
 
     public RecoveryService(AbsenceRepository absenceRepository,
                            ShiftRepository shiftRepository,
@@ -92,6 +95,54 @@ public class RecoveryService {
                            AuditService auditService,
                            ObjectMapper objectMapper,
                            Clock clock) {
+        this(absenceRepository, shiftRepository, shiftResponsibilityRepository, employeeRepository,
+                settingsRepository, recoveryRunRepository, recoveryPlanRepository, recoveryPlanChangeRepository,
+                consentRequestRepository, workloadLedgerRepository, snapshotMapper, recoveryPlanner,
+                hardConstraintChecker, auditService, objectMapper, clock, false);
+    }
+
+    @Autowired
+    public RecoveryService(AbsenceRepository absenceRepository,
+                           ShiftRepository shiftRepository,
+                           ShiftResponsibilityRepository shiftResponsibilityRepository,
+                           EmployeeRepository employeeRepository,
+                           RestaurantSettingsRepository settingsRepository,
+                           RecoveryRunRepository recoveryRunRepository,
+                           RecoveryPlanRepository recoveryPlanRepository,
+                           RecoveryPlanChangeRepository recoveryPlanChangeRepository,
+                           ConsentRequestRepository consentRequestRepository,
+                           WorkloadLedgerRepository workloadLedgerRepository,
+                           SnapshotMapper snapshotMapper,
+                           RecoveryPlanner recoveryPlanner,
+                           HardConstraintChecker hardConstraintChecker,
+                           AuditService auditService,
+                           ObjectMapper objectMapper,
+                           Clock clock,
+                           DemoProperties demoProperties) {
+        this(absenceRepository, shiftRepository, shiftResponsibilityRepository, employeeRepository,
+                settingsRepository, recoveryRunRepository, recoveryPlanRepository, recoveryPlanChangeRepository,
+                consentRequestRepository, workloadLedgerRepository, snapshotMapper, recoveryPlanner,
+                hardConstraintChecker, auditService, objectMapper, clock,
+                demoProperties != null && demoProperties.readOnly());
+    }
+
+    RecoveryService(AbsenceRepository absenceRepository,
+                    ShiftRepository shiftRepository,
+                    ShiftResponsibilityRepository shiftResponsibilityRepository,
+                    EmployeeRepository employeeRepository,
+                    RestaurantSettingsRepository settingsRepository,
+                    RecoveryRunRepository recoveryRunRepository,
+                    RecoveryPlanRepository recoveryPlanRepository,
+                    RecoveryPlanChangeRepository recoveryPlanChangeRepository,
+                    ConsentRequestRepository consentRequestRepository,
+                    WorkloadLedgerRepository workloadLedgerRepository,
+                    SnapshotMapper snapshotMapper,
+                    RecoveryPlanner recoveryPlanner,
+                    HardConstraintChecker hardConstraintChecker,
+                    AuditService auditService,
+                    ObjectMapper objectMapper,
+                    Clock clock,
+                    boolean demoReadOnly) {
         this.absenceRepository = absenceRepository;
         this.shiftRepository = shiftRepository;
         this.shiftResponsibilityRepository = shiftResponsibilityRepository;
@@ -108,6 +159,7 @@ public class RecoveryService {
         this.auditService = auditService;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.demoReadOnly = demoReadOnly;
     }
 
     @Transactional
@@ -608,16 +660,18 @@ public class RecoveryService {
         if (requests.isEmpty()) {
             return List.of();
         }
-        Instant now = Instant.now(clock);
-        List<ConsentRequest> expired = new ArrayList<>();
-        for (ConsentRequest c : requests) {
-            if (c.getStatus() == ConsentStatus.PENDING && !c.getExpiresAt().isAfter(now)) {
-                c.expire();
-                expired.add(c);
+        if (!demoReadOnly) {
+            Instant now = Instant.now(clock);
+            List<ConsentRequest> expired = new ArrayList<>();
+            for (ConsentRequest c : requests) {
+                if (c.getStatus() == ConsentStatus.PENDING && !c.getExpiresAt().isAfter(now)) {
+                    c.expire();
+                    expired.add(c);
+                }
             }
-        }
-        if (!expired.isEmpty()) {
-            consentRequestRepository.saveAllAndFlush(expired);
+            if (!expired.isEmpty()) {
+                consentRequestRepository.saveAllAndFlush(expired);
+            }
         }
 
         Set<UUID> planIds = requests.stream().map(ConsentRequest::getPlanId).collect(Collectors.toSet());

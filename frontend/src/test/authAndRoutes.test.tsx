@@ -126,4 +126,107 @@ describe('Authentication, token handling, and role-based routes', () => {
     expect(settingsCalls).toBe(2);
     expect(getAccessToken()).toBe('refreshed-jwt');
   });
+
+  it('supports one-click Manager demo login with read-only banner and 3 scenario links', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v1/auth/refresh')) return jsonResponse({}, 401);
+      if (url.includes('/api/v1/auth/demo-login') && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ role: 'MANAGER' });
+        return jsonResponse({
+          accessToken: 'demo-mgr-jwt',
+          demoReadOnly: true,
+          user: {
+            id: 'u-mgr',
+            email: 'manager@harbourhearth.demo',
+            fullName: 'Harbour Hearth Manager',
+            role: 'MANAGER',
+            employeeId: null,
+          },
+        });
+      }
+      if (url.includes('/api/v1/fairness/summary')) return jsonResponse({ employees: [] });
+      if (url.includes('/api/v1/settings')) {
+        return jsonResponse({
+          restaurantName: 'Harbour Hearth Bistro',
+          timezone: 'Asia/Kolkata',
+          minRestMinutes: 600,
+          maxDailyMinutes: 540,
+          maxWeeklyMinutes: 2880,
+          overtimeThresholdWeeklyMinutes: 2400,
+          fairnessLookbackDays: 14,
+          maxChainDepth: 2,
+          consentTimeoutMinutes: 120,
+          updatedAt: '2026-12-21T00:00:00Z',
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const btn = await screen.findByRole('button', { name: /try manager demo/i });
+    await user.click(btn);
+
+    expect(await screen.findByRole('heading', { name: /operations overview/i })).toBeInTheDocument();
+    expect(screen.getByText(/public demo \(read-only\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /direct cover/i })).toHaveAttribute(
+      'href',
+      '/absences/05035fed-3b2f-48a5-9c04-c569fa11f05c/recovery?runId=8a32df2e-e3ab-4ed8-b3d4-39420361c339',
+    );
+    expect(screen.getByRole('link', { name: /two-step cascade/i })).toHaveAttribute(
+      'href',
+      '/absences/1ed47ebb-2d5f-41d2-931a-90eb217fd706/recovery?runId=96bed449-13a1-40bb-83a9-7a2c527d5c1b',
+    );
+    expect(screen.getByRole('link', { name: /honest infeasible/i })).toHaveAttribute(
+      'href',
+      '/absences/37bf61d4-1c5d-48a4-a5bd-93a984bb7467/recovery?runId=26ab3041-ae03-486a-82d7-7c5b23c13c09',
+    );
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('supports one-click Employee demo login and shows read-only banner', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v1/auth/refresh')) return jsonResponse({}, 401);
+      if (url.includes('/api/v1/auth/demo-login') && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ role: 'EMPLOYEE' });
+        return jsonResponse({
+          accessToken: 'demo-emp-jwt',
+          demoReadOnly: true,
+          user: {
+            id: 'u-emp',
+            email: 'rohan@harbourhearth.demo',
+            fullName: 'Rohan Kapoor',
+            role: 'EMPLOYEE',
+            employeeId: 'e-rohan',
+          },
+        });
+      }
+      if (url.includes('/api/v1/consent-requests/mine')) return jsonResponse([]);
+      return jsonResponse([]);
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const btn = await screen.findByRole('button', { name: /try employee demo/i });
+    await user.click(btn);
+
+    expect(await screen.findByRole('heading', { name: /my requests/i })).toBeInTheDocument();
+    expect(screen.getByText(/public demo \(read-only\)/i)).toBeInTheDocument();
+  });
 });

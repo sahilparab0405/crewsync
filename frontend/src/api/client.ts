@@ -128,7 +128,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     onSlowResponse?.(false);
   }
 
-  if (response.status === 401 && !options.skipAuthRetry && !path.includes('/auth/login')) {
+  if (
+    response.status === 401 &&
+    !options.skipAuthRetry &&
+    !path.includes('/auth/login') &&
+    !path.includes('/auth/demo-login')
+  ) {
     const refreshed = await attemptSilentRefresh();
     if (refreshed) {
       return apiRequest<T>(path, { ...options, skipAuthRetry: true });

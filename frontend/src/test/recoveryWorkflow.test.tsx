@@ -335,4 +335,34 @@ describe('Manager absence & recovery comparison flows', () => {
       await screen.findByText(/overtime threshold cannot exceed the weekly hard cap/i),
     ).toBeInTheDocument();
   });
+
+  it('loads precomputed recovery scenario via ?runId= query param using GET only', async () => {
+    const absId = '1ed47ebb-2d5f-41d2-931a-90eb217fd706';
+    const runId = '96bed449-13a1-40bb-83a9-7a2c527d5c1b';
+    const postCalls: string[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') postCalls.push(url);
+      if (url.includes(`/api/v1/absences/${absId}`)) {
+        return jsonResponse({ ...sampleAbsence, id: absId });
+      }
+      if (url.includes(`/api/v1/recovery-runs/${runId}`)) {
+        return jsonResponse({ ...feasibleRun, runId, absenceId: absId });
+      }
+      return jsonResponse({});
+    });
+
+    render(
+      <MemoryRouter initialEntries={[`/absences/${absId}/recovery?runId=${runId}`]}>
+        <Routes>
+          <Route path="/absences/:id/recovery" element={<RecoveryPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Recommended Balance')).toBeInTheDocument();
+    expect(screen.getByText(/82\.0/)).toBeInTheDocument();
+    expect(postCalls).toEqual([]);
+  });
 });

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { absenceApi, recoveryApi } from '../../api/services';
 import {
@@ -63,6 +63,8 @@ function saveRunId(absenceId: string, runId: string): void {
 
 export function RecoveryPage() {
   const { id: absenceId } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const queryRunId = searchParams.get('runId');
 
   const [absence, setAbsence] = useState<AbsenceResponse | null>(null);
   const [run, setRun] = useState<RecoveryRunResponse | null>(null);
@@ -82,12 +84,13 @@ export function RecoveryPage() {
       try {
         const absData = await absenceApi.get(absenceId);
         setAbsence(absData);
-        const runIdToLoad = explicitRunId ?? storedRunId(absenceId);
+        const runIdToLoad = explicitRunId ?? queryRunId ?? storedRunId(absenceId);
         if (runIdToLoad) {
           try {
             const runData = await recoveryApi.getRun(runIdToLoad);
             if (runData.absenceId === absenceId) {
               setRun(runData);
+              saveRunId(absenceId, runIdToLoad);
             }
           } catch {
             // Keep absence visible even if a cached run ID is no longer found
@@ -99,7 +102,7 @@ export function RecoveryPage() {
         setLoading(false);
       }
     },
-    [absenceId],
+    [absenceId, queryRunId],
   );
 
   useEffect(() => {

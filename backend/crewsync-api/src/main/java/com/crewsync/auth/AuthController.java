@@ -75,7 +75,7 @@ public class AuthController {
         return ResponseEntity.ok(authService.currentUser(userId));
     }
 
-    private void verifyAllowedOrigin(HttpServletRequest request) {
+    static void verifyAllowedOrigin(HttpServletRequest request, SecurityProperties properties) {
         String fetchSite = request.getHeader("Sec-Fetch-Site");
         if ("cross-site".equalsIgnoreCase(fetchSite)) {
             throw ApiException.forbidden("FORBIDDEN", "Cross-site request is not allowed.");
@@ -86,6 +86,10 @@ public class AuthController {
                 || !properties.allowedOrigins().contains(origin)) {
             throw ApiException.forbidden("FORBIDDEN", "Origin is required and must be allowed.");
         }
+    }
+
+    private void verifyAllowedOrigin(HttpServletRequest request) {
+        verifyAllowedOrigin(request, properties);
     }
 
     private String readRefreshCookie(HttpServletRequest request) {
@@ -101,7 +105,7 @@ public class AuthController {
                 .orElse(null);
     }
 
-    private void writeRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
+    static void writeRefreshCookie(HttpServletResponse response, SecurityProperties properties, String value, Duration maxAge) {
         SecurityProperties.RefreshCookie cfg = properties.refreshCookie();
         ResponseCookie cookie = ResponseCookie.from(cfg.name(), value)
                 .httpOnly(true)
@@ -113,7 +117,11 @@ public class AuthController {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
-    private String extractClientIp(HttpServletRequest request) {
+    private void writeRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
+        writeRefreshCookie(response, properties, value, maxAge);
+    }
+
+    static String extractClientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
             return forwarded.split(",")[0].trim();

@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { attemptSilentRefresh, registerAuthHandlers, setAccessToken } from '../api/client';
 import { authApi } from '../api/services';
-import type { LoginRequest, UserSummary } from '../types/api';
+import type { LoginRequest, Role, UserSummary } from '../types/api';
 
 interface AuthContextValue {
   user: UserSummary | null;
   loading: boolean;
   isSlowServer: boolean;
+  demoReadOnly: boolean;
   login: (credentials: LoginRequest) => Promise<UserSummary>;
+  demoLogin: (role: Role) => Promise<UserSummary>;
   logout: () => Promise<void>;
 }
 
@@ -17,12 +19,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSlowServer, setIsSlowServer] = useState(false);
+  const [demoReadOnly, setDemoReadOnly] = useState(false);
 
   useEffect(() => {
     registerAuthHandlers({
       onExpired: () => {
         setAccessToken(null);
         setUser(null);
+        setDemoReadOnly(false);
       },
       onSlow: (slow) => setIsSlowServer(slow),
     });
@@ -36,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const refreshed = await attemptSilentRefresh();
         if (active && refreshed) {
           setUser(refreshed.user);
+          setDemoReadOnly(Boolean(refreshed.demoReadOnly));
         }
       } finally {
         clearTimeout(slowTimer);
@@ -55,6 +60,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await authApi.login(credentials);
     setAccessToken(response.accessToken);
     setUser(response.user);
+    setDemoReadOnly(Boolean(response.demoReadOnly));
+    return response.user;
+  }, []);
+
+  const demoLogin = useCallback(async (role: Role): Promise<UserSummary> => {
+    const response = await authApi.demoLogin(role);
+    setAccessToken(response.accessToken);
+    setUser(response.user);
+    setDemoReadOnly(Boolean(response.demoReadOnly));
     return response.user;
   }, []);
 
@@ -66,11 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setAccessToken(null);
       setUser(null);
+      setDemoReadOnly(false);
     }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, isSlowServer, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, isSlowServer, demoReadOnly, login, demoLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );

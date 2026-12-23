@@ -5,6 +5,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +25,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import tools.jackson.databind.ObjectMapper;
 
@@ -34,7 +37,7 @@ import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(SecurityProperties.class)
+@EnableConfigurationProperties({SecurityProperties.class, DemoProperties.class})
 public class SecurityConfig {
 
     @Bean
@@ -87,7 +90,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtAuthenticationConverter jwtAuthConverter,
-                                                   ObjectMapper objectMapper) throws Exception {
+                                                   ObjectMapper objectMapper,
+                                                   DemoProperties demoProperties,
+                                                   Environment environment) throws Exception {
         http
                 .csrf(csrf -> csrf.disable()) // Stateless Bearer JWT + SameSite=Lax + Origin check on cookie routes
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -117,6 +122,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/login",
+                                "/api/v1/auth/demo-login",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout",
                                 "/actuator/health",
@@ -130,6 +136,12 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthConverter))
                 );
+
+        // Register directly inside SecurityFilterChain (NOT as a servlet @Bean) so it runs
+        // exactly once AFTER authentication/authorization and never returns 403 before 401.
+        if (environment.acceptsProfiles(Profiles.of("demo")) && demoProperties.readOnly()) {
+            http.addFilterAfter(new DemoReadOnlyFilter(objectMapper), AuthorizationFilter.class);
+        }
 
         return http.build();
     }

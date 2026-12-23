@@ -1,8 +1,9 @@
-import { ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button, ErrorBanner } from '../components/ui';
+import type { Role } from '../types/api';
 
 const DEMO_EMAILS = [
   { label: 'Manager', email: 'manager@harbourhearth.demo' },
@@ -12,7 +13,7 @@ const DEMO_EMAILS = [
 ];
 
 export function LoginPage() {
-  const { login, isSlowServer } = useAuth();
+  const { login, demoLogin, isSlowServer } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -20,6 +21,21 @@ export function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoadingRole, setDemoLoadingRole] = useState<Role | null>(null);
+
+  const handleDemoLogin = async (role: Role) => {
+    setFormError(null);
+    setApiError(null);
+    setDemoLoadingRole(role);
+    try {
+      const user = await demoLogin(role);
+      navigate(user.role === 'MANAGER' ? '/' : '/my-requests', { replace: true });
+    } catch (err) {
+      setApiError(err);
+    } finally {
+      setDemoLoadingRole(null);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -124,6 +140,54 @@ export function LoginPage() {
               {formError}
             </div>
           )}
+
+          {/* One-Click Public Recruiter Demo Entry */}
+          <div className="space-y-2.5 rounded-2xl border border-brand-200 bg-brand-50/50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-800">
+                Interactive Public Demo (Read-Only)
+              </p>
+              <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
+                No password required
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={submitting || demoLoadingRole !== null}
+                onClick={() => handleDemoLogin('MANAGER')}
+                className="flex flex-col gap-1 rounded-xl border border-brand-200 bg-white p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <Users className="h-4 w-4 text-brand-700" />
+                  {demoLoadingRole === 'MANAGER' ? 'Signing in...' : 'Try Manager Demo'}
+                </span>
+                <span className="text-[11px] leading-snug text-slate-600">
+                  Explore overview, schedule, fairness ledger, and all 3 recovery scenarios.
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={submitting || demoLoadingRole !== null}
+                onClick={() => handleDemoLogin('EMPLOYEE')}
+                className="flex flex-col gap-1 rounded-xl border border-brand-200 bg-white p-3 text-left transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <UserCheck className="h-4 w-4 text-brand-700" />
+                  {demoLoadingRole === 'EMPLOYEE' ? 'Signing in...' : 'Try Employee Demo'}
+                </span>
+                <span className="text-[11px] leading-snug text-slate-600">
+                  View Rohan Kapoor&apos;s recovered shift, availability rules, and consent history.
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />
+            or sign in with email
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs" noValidate>
             <div>

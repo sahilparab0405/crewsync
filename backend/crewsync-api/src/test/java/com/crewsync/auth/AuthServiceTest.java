@@ -143,4 +143,30 @@ class AuthServiceTest {
         assertThat(existing.isRevoked()).isTrue();
         verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
+
+    @Test
+    void demoLoginMapsStrictlyToIntendedAccountsAndSetsReadOnlyFlag() {
+        AuthService readOnlyAuthService = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokenService, clock, true);
+        User manager = new User(UUID.randomUUID(), null, "manager@harbourhearth.demo", "h", "Manager", Role.MANAGER, true, NOW);
+        User rohan = new User(UUID.randomUUID(), UUID.randomUUID(), "rohan@harbourhearth.demo", "h", "Rohan Kapoor", Role.EMPLOYEE, true, NOW);
+
+        when(userRepository.findByEmailIgnoreCase("manager@harbourhearth.demo")).thenReturn(Optional.of(manager));
+        when(userRepository.findByEmailIgnoreCase("rohan@harbourhearth.demo")).thenReturn(Optional.of(rohan));
+        when(jwtService.issueAccessToken(manager)).thenReturn("jwt-demo-mgr");
+        when(jwtService.issueAccessToken(rohan)).thenReturn("jwt-demo-emp");
+
+        AuthService.LoginOutcome mgrOut = readOnlyAuthService.demoLogin(Role.MANAGER);
+        assertThat(mgrOut.body().accessToken()).isEqualTo("jwt-demo-mgr");
+        assertThat(mgrOut.body().user().email()).isEqualTo("manager@harbourhearth.demo");
+        assertThat(mgrOut.body().demoReadOnly()).isTrue();
+
+        AuthService.LoginOutcome empOut = readOnlyAuthService.demoLogin(Role.EMPLOYEE);
+        assertThat(empOut.body().accessToken()).isEqualTo("jwt-demo-emp");
+        assertThat(empOut.body().user().email()).isEqualTo("rohan@harbourhearth.demo");
+        assertThat(empOut.body().demoReadOnly()).isTrue();
+
+        assertThatThrownBy(() -> readOnlyAuthService.demoLogin(null))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Demo role is required");
+    }
 }

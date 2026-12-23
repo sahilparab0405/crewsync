@@ -541,6 +541,59 @@ class RecoveryWorkflowServiceTest {
         );
     }
 
+    @Test
+    void listMyConsentsDoesNotPersistLazyExpiryWhenDemoReadOnlyEnabled() {
+        UUID empId = id("emp:EMP-B02");
+        UUID planId = UUID.randomUUID();
+        ConsentRequest overdue = new ConsentRequest(
+                UUID.randomUUID(),
+                planId,
+                empId,
+                ConsentStatus.PENDING,
+                "Overdue test request",
+                FIXED_NOW.minusSeconds(7200),
+                FIXED_NOW.minusSeconds(60)
+        );
+        consentStore.put(overdue.getId(), overdue);
+
+        List<String> saveCalls = new ArrayList<>();
+        ConsentRequestRepository trackingConsentRepo = (ConsentRequestRepository) Proxy.newProxyInstance(
+                ConsentRequestRepository.class.getClassLoader(),
+                new Class<?>[]{ConsentRequestRepository.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "findByEmployeeIdOrderByRequestedAtDesc" -> List.of(overdue);
+                    case "saveAllAndFlush", "save", "saveAndFlush" -> {
+                        saveCalls.add(method.getName());
+                        yield args[0];
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                }
+        );
+
+        RecoveryPlanChangeRepository changeRepo = repo(RecoveryPlanChangeRepository.class, changeStore, RecoveryPlanChange::getId);
+        EmployeeRepository empRepo = repo(EmployeeRepository.class, empStore, Employee::getId);
+        RecoveryService readOnlyService = new RecoveryService(
+                null, null, null, empRepo, null, null, null, changeRepo,
+                trackingConsentRepo, null, null, null, null, null, new ObjectMapper(), FIXED_CLOCK, true
+        );
+
+        List<RecoveryDtos.ConsentRequestSummary> roResult = readOnlyService.listMyConsents(empId);
+        assertThat(roResult).hasSize(1);
+        assertThat(roResult.get(0).status()).isEqualTo(ConsentStatus.PENDING);
+        assertThat(overdue.getStatus()).isEqualTo(ConsentStatus.PENDING);
+        assertThat(saveCalls).isEmpty();
+
+        RecoveryService normalService = new RecoveryService(
+                null, null, null, empRepo, null, null, null, changeRepo,
+                trackingConsentRepo, null, null, null, null, null, new ObjectMapper(), FIXED_CLOCK, false
+        );
+        List<RecoveryDtos.ConsentRequestSummary> normalResult = normalService.listMyConsents(empId);
+        assertThat(normalResult).hasSize(1);
+        assertThat(normalResult.get(0).status()).isEqualTo(ConsentStatus.EXPIRED);
+        assertThat(overdue.getStatus()).isEqualTo(ConsentStatus.EXPIRED);
+        assertThat(saveCalls).containsExactly("saveAllAndFlush");
+    }
+
     private Absence reportAbsence(UUID shiftId, UUID empId) {
         Shift s = shiftStore.get(shiftId);
         s.markDisrupted(FIXED_NOW);

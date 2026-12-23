@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CalendarClock,
   ClipboardCheck,
+  Info,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -38,7 +39,7 @@ const EMPLOYEE_NAV: NavItem[] = [
 ];
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { user, logout, isSlowServer } = useAuth();
+  const { user, logout, isSlowServer, demoReadOnly } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -167,6 +168,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {demoReadOnly && (
+          <div
+            role="note"
+            className="flex items-center justify-center gap-2 border-b border-brand-200 bg-brand-50 px-4 py-2 text-center text-xs text-brand-900"
+          >
+            <Info className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+            <span>
+              <strong>Public demo (read-only)</strong> — Explore the seeded Harbour Hearth Bistro scenarios freely. Write actions are disabled so every visitor sees consistent data.
+            </span>
+          </div>
+        )}
         {isSlowServer && (
           <div
             role="status"

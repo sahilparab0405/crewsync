@@ -2,9 +2,27 @@ import { AlertTriangle, ArrowRight, CalendarDays, Scale, ShieldCheck, Users } fr
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { absenceApi, recoveryApi, schedulingApi, settingsApi } from '../../api/services';
-import { Badge, Button, Card, EmptyState, ErrorBanner, InfoNote, LoadingBlock, PageHeader, StatusBadge } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBanner, LoadingBlock, PageHeader, StatusBadge } from '../../components/ui';
 import type { AbsenceResponse, FairnessSummaryResponse, SettingsResponse, ShiftResponse } from '../../types/api';
 import { formatLocalTime, formatMinutes, formatShortDate } from '../../utils/format';
+
+const DEMO_SCENARIOS = [
+  {
+    title: 'Direct Cover',
+    subtitle: 'Tue 22 Dec · FOH · 3 fair direct options',
+    to: '/absences/05035fed-3b2f-48a5-9c04-c569fa11f05c/recovery?runId=8a32df2e-e3ab-4ed8-b3d4-39420361c339',
+  },
+  {
+    title: 'Two-Step Cascade',
+    subtitle: 'Fri 25 Dec · Peak Grill Lead · Committed chain',
+    to: '/absences/1ed47ebb-2d5f-41d2-931a-90eb217fd706/recovery?runId=96bed449-13a1-40bb-83a9-7a2c527d5c1b',
+  },
+  {
+    title: 'Honest INFEASIBLE',
+    subtitle: 'Sat 26 Dec · Overnight Bar Lead · Expired cert',
+    to: '/absences/37bf61d4-1c5d-48a4-a5bd-93a984bb7467/recovery?runId=26ab3041-ae03-486a-82d7-7c5b23c13c09',
+  },
+];
 
 export function OverviewPage() {
   const [absences, setAbsences] = useState<AbsenceResponse[]>([]);
@@ -210,12 +228,25 @@ export function OverviewPage() {
               })
             )}
           </Card>
-          <div className="mt-3">
-            <InfoNote>
-              <strong>Seeded Demo Scenarios (21–27 Dec 2026):</strong> Tue lunch direct cover (FOH),
-              Fri dinner 2-step cascade (Vikram / Grill Lead), and Sat overnight certified Bar Lead
-              honest <code>INFEASIBLE</code> (Arjun).
-            </InfoNote>
+          <div className="mt-4">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Seeded Recovery Scenarios
+            </h3>
+            <Card className="divide-y divide-slate-100">
+              {DEMO_SCENARIOS.map((scenario) => (
+                <Link
+                  key={scenario.to}
+                  to={scenario.to}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-brand-50/60"
+                >
+                  <div>
+                    <span className="block font-semibold text-slate-900">{scenario.title}</span>
+                    <span className="block text-[11px] text-slate-500">{scenario.subtitle}</span>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+                </Link>
+              ))}
+            </Card>
           </div>
         </section>
       </div>

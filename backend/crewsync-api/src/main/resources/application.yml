@@ -55,6 +55,9 @@ springdoc:
     path: /swagger-ui/index.html
 
 crewsync:
+  demo:
+    public-access-enabled: ${DEMO_PUBLIC_ACCESS_ENABLED:false}
+    read-only: ${DEMO_READ_ONLY:false}
   security:
     jwt:
       # Must be >= 32 bytes (256 bits) in production via JWT_SECRET env var

@@ -23,6 +23,7 @@ import type {
   ReportAbsenceRequest,
   RespondConsentRequest,
   ResponsibilityResponse,
+  Role,
   SelectPlanResponse,
   SettingsResponse,
   ShiftResponse,
@@ -38,6 +39,13 @@ export const authApi = {
     apiRequest<AuthResponse>('/api/v1/auth/login', {
       method: 'POST',
       body,
+      skipAuthHeader: true,
+      skipAuthRetry: true,
+    }),
+  demoLogin: (role: Role) =>
+    apiRequest<AuthResponse>('/api/v1/auth/demo-login', {
+      method: 'POST',
+      body: { role },
       skipAuthHeader: true,
       skipAuthRetry: true,
     }),

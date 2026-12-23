@@ -62,6 +62,11 @@ export interface UserSummary {
 export interface AuthResponse {
   accessToken: string;
   user: UserSummary;
+  demoReadOnly?: boolean;
+}
+
+export interface DemoLoginRequest {
+  role: Role;
 }
 
 export interface LoginRequest {
